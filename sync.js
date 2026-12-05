@@ -132,6 +132,8 @@
     oyentes.forEach(function (fn) { fn(e, !!historico || conocido); });
   }
 
+  var historialOk = false;
+
   function abrir() {
     if (fuente) fuente.close();
     abiertoEn = Date.now();
@@ -142,10 +144,28 @@
       try {
         var d = JSON.parse(m.data);
         if (d.event !== 'message') return;
-        /* Lo que llega en los primeros segundos es historial: no debe sonar ni avisar. */
-        aplicar(JSON.parse(d.message), d.time * 1000, Date.now() - abiertoEn < 2500, true);
+        /* Con el historial ya cargado, lo que llega por acá es nuevo. Si no se pudo cargar,
+           lo que llega en los primeros segundos se toma como historial para que no suene todo junto. */
+        aplicar(JSON.parse(d.message), d.time * 1000, !historialOk && Date.now() - abiertoEn < 2500, true);
       } catch (_) {}
     };
+  }
+
+  /* Primero se trae lo ocurrido en las últimas horas (sin sonar ni avisar) y después se escucha en vivo. */
+  function historial() {
+    return fetch(SERVIDOR + canal + '/json?poll=1&since=12h')
+      .then(function (r) { if (!r.ok) throw new Error('historial'); return r.text(); })
+      .then(function (t) {
+        t.split(/\r?\n/).forEach(function (linea) {
+          if (!linea) return;
+          try {
+            var d = JSON.parse(linea);
+            if (d.event === 'message') aplicar(JSON.parse(d.message), d.time * 1000, true, true);
+          } catch (_) {}
+        });
+        historialOk = true;
+      })
+      .catch(function () {});
   }
 
   AM.conectar = function () {
@@ -154,10 +174,12 @@
       bc = new BroadcastChannel(canal);
       bc.onmessage = function (m) { aplicar(m.data, Date.now(), false); };
     } catch (_) {}
-    abrir();
-    setInterval(function () { if (fuente.readyState === 2) abrir(); }, 4000);
-    document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && fuente.readyState === 2) abrir();
+    historial().then(function () {
+      abrir();
+      setInterval(function () { if (fuente.readyState === 2) abrir(); }, 4000);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && fuente.readyState === 2) abrir();
+      });
     });
   };
 
