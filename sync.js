@@ -71,9 +71,11 @@
     oyentesCon.forEach(function (fn) { fn(v); });
   }
 
-  function aplicar(e, cuando, historico) {
-    if (!e || !e.u || vistos[e.u]) return;
-    vistos[e.u] = 1;
+  /* El orden que vale es el del servidor. Lo hecho en este dispositivo y todavía no confirmado
+     se aplica al final; cuando el servidor lo confirma, pasa a su lugar definitivo. */
+  var delServidor = [], enServidor = {}, sinConfirmar = [];
+
+  function reducir(e, cuando) {
     var mesa = parseInt(e.mesa, 10);
     switch (e.k) {
       case 'pedido':
@@ -103,9 +105,31 @@
       case 'reset':
         S.pedidos = {}; S.llamados = {}; pendientes = {};
         break;
-      default: return;
     }
-    oyentes.forEach(function (fn) { fn(e, !!historico); });
+  }
+
+  function reconstruir() {
+    S.pedidos = {}; S.llamados = {}; pendientes = {};
+    delServidor.forEach(function (x) { reducir(x.e, x.cuando); });
+    sinConfirmar.forEach(function (x) { reducir(x.e, x.cuando); });
+  }
+
+  function aplicar(e, cuando, historico, servidor) {
+    if (!e || !e.u || typeof e.k !== 'string') return;
+    var conocido = !!vistos[e.u];
+    if (servidor) {
+      if (enServidor[e.u]) return;
+      enServidor[e.u] = 1;
+      delServidor.push({ e: e, cuando: cuando });
+      sinConfirmar = sinConfirmar.filter(function (x) { return x.e.u !== e.u; });
+    } else {
+      if (conocido) return;
+      sinConfirmar.push({ e: e, cuando: cuando });
+    }
+    vistos[e.u] = 1;
+    reconstruir();
+    /* Si ya se había visto en este dispositivo, se repinta pero no se vuelve a avisar. */
+    oyentes.forEach(function (fn) { fn(e, !!historico || conocido); });
   }
 
   function abrir() {
@@ -119,7 +143,7 @@
         var d = JSON.parse(m.data);
         if (d.event !== 'message') return;
         /* Lo que llega en los primeros segundos es historial: no debe sonar ni avisar. */
-        aplicar(JSON.parse(d.message), d.time * 1000, Date.now() - abiertoEn < 2500);
+        aplicar(JSON.parse(d.message), d.time * 1000, Date.now() - abiertoEn < 2500, true);
       } catch (_) {}
     };
   }
