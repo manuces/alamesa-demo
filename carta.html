@@ -288,8 +288,8 @@ AM.cargarCarta().then(function (C) {
 
     var ll = Object.keys(AM.estado.llamados).map(function (k) { return AM.estado.llamados[k]; }).filter(function (l) { return l.mesa === mesa; });
     var mozo = ll.some(function (l) { return l.tipo === 'mozo'; }), cuenta = ll.some(function (l) { return l.tipo === 'cuenta'; });
-    $('#bMozo').disabled = mozo; $('#bMozo').textContent = mozo ? 'Mozo avisado ✓' : 'Llamar al mozo';
-    $('#bCuenta').disabled = cuenta; $('#bCuenta').textContent = cuenta ? 'Cuenta pedida ✓' : 'Pedir la cuenta';
+    $('#bMozo').disabled = mozo; $('#bMozo').textContent = mozo ? 'Mozo avisado' : 'Llamar al mozo';
+    $('#bCuenta').disabled = cuenta; $('#bCuenta').textContent = cuenta ? 'Cuenta pedida' : 'Pedir la cuenta';
   }
   function llamar(tipo, texto) {
     if (!pedirMesa()) return;

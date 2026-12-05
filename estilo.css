@@ -16,7 +16,7 @@
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--texto)}
 h1,h2,h3,p{margin:0}
-h1,h2{font-family:var(--titulo);font-weight:600;letter-spacing:-.01em;line-height:1.1}
+h1,h2{font-family:var(--titulo);font-weight:600;letter-spacing:-.01em;line-height:1.1;text-wrap:balance}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:disabled{cursor:default}
 a{color:var(--verde)}
@@ -49,3 +49,4 @@ dialog::backdrop{background:rgba(39,33,27,.45)}
 #toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);max-width:calc(100% - 32px);padding:12px 18px;border-radius:14px;background:var(--ink);color:#fff;font-weight:500;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:50}
 #toast.ver{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+.cerrar:focus-visible{outline-width:2px;outline-offset:0}

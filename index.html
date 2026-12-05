@@ -22,7 +22,7 @@ section{scroll-margin-top:20px}
 .hero{padding:34px 0 40px;text-align:center}
 .hero .ceja{display:inline-block;margin-bottom:18px;padding:6px 14px;border-radius:999px;background:var(--verde-suave);color:var(--verde-osc);font-weight:600;font-size:.9rem}
 .hero h1{font-size:clamp(2.3rem,6.4vw,4.3rem);max-width:17ch;margin:0 auto}
-.hero h1 em{font-style:italic;color:var(--terra)}
+.hero h1 em{font-style:italic;color:var(--terra);white-space:nowrap}
 .hero .sub{margin:18px auto 0;font-size:clamp(1.05rem,2.2vw,1.25rem);color:var(--mute);max-width:52ch}
 .hero .bot{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:26px}
 .hero .btn{min-height:54px;padding:12px 26px;font-size:1.05rem}
@@ -237,6 +237,10 @@ document.getElementById('lBarra').href = AM.enlace('barra.html');
 document.getElementById('lQr').href = AM.enlace('qr.html');
 var msj = encodeURIComponent('Hola Manuel, vi la demostración de Alamesa y quiero saber más para mi local.');
 document.querySelectorAll('[data-wa]').forEach(function (a) { a.href = 'https://wa.me/59895677253?text=' + msj; });
+/* El botón fijo aparece recién al pasar la demostración, para no taparla. */
+var flota = document.querySelector('.flota');
+function verFlota() { flota.style.visibility = window.scrollY > document.getElementById('demo').offsetTop + 200 ? 'visible' : 'hidden'; }
+window.addEventListener('scroll', verFlota, { passive: true }); verFlota();
 if (window.matchMedia('(min-width:1001px)').matches) {
   document.getElementById('fCarta').src = AM.enlace('carta.html', 7);
   document.getElementById('fBarra').src = AM.enlace('barra.html');
