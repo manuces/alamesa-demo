@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es-UY">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Códigos QR de las mesas</title>
+<link rel="stylesheet" href="estilo.css">
+<style>
+.barra{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;max-width:1000px;margin:0 auto;padding:22px 20px}
+.barra h1{font-size:1.6rem;margin-right:auto}
+.barra p{flex-basis:100%;color:var(--mute)}
+.hojas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;max-width:1000px;margin:0 auto;padding:0 20px 40px}
+.cartel{display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px 18px;border-radius:18px;background:#fff;border:1.5px solid var(--line);text-align:center;break-inside:avoid}
+.cartel .loc{font:600 1.35rem/1.1 var(--titulo)}
+.cartel svg{width:100%;max-width:190px;height:auto;margin:6px 0}
+.cartel .n{font:600 1.9rem/1 var(--titulo);color:var(--verde)}
+.cartel .t{color:var(--mute);font-size:.92rem}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff}
+  .barra{display:none}
+  .hojas{grid-template-columns:repeat(3,1fr);gap:8mm;padding:0;max-width:none}
+  .cartel{border:1px dashed #999;border-radius:0}
+}
+</style>
+</head>
+<body>
+<div class="barra">
+  <h1 id="tit">Códigos QR</h1>
+  <button class="btn" type="button" onclick="print()">Imprimir</button>
+  <p>Un código por mesa. Se imprimen, se recortan por la línea y se pegan o se ponen en un porta cartel.</p>
+</div>
+<div class="hojas" id="hojas"></div>
+
+<script src="qrcode.js"></script>
+<script src="sync.js"></script>
+<script>
+AM.cargarCarta().then(function (C) {
+  document.title = 'QR de las mesas · ' + C.nombre;
+  document.getElementById('tit').textContent = 'Códigos QR · ' + C.nombre;
+  var h = '';
+  for (var n = 1; n <= C.mesas; n++) {
+    h += '<div class="cartel"><div class="loc">' + AM.esc(C.nombre) + '</div>' + AM.qr(AM.enlace('carta.html', n)) +
+      '<div class="n">Mesa ' + n + '</div><div class="t">Escaneá con la cámara y pedí desde tu mesa</div></div>';
+  }
+  document.getElementById('hojas').innerHTML = h;
+});
+</script>
+</body>
+</html>

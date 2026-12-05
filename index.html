@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es-UY">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#fbf7f0">
+<title>Alamesa · Pedidos desde la mesa con un QR</title>
+<meta name="description" content="El cliente escanea el código de su mesa, pide desde el celular y el pedido llega a la barra.">
+<link rel="preload" href="fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+<style>
+.w{max-width:1180px;margin:0 auto;padding:0 22px}
+.marca{padding:22px 0;font:600 1.4rem var(--titulo);color:var(--verde)}
+.hero{display:grid;grid-template-columns:1.25fr auto;gap:40px;align-items:center;padding:26px 0 46px}
+.hero h1{font-size:clamp(2.3rem,6vw,4rem);max-width:14ch}
+.hero h1 em{font-style:italic;color:var(--terra)}
+.hero .sub{margin-top:16px;font-size:1.15rem;color:var(--mute);max-width:44ch}
+.hero .bot{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.qr{width:250px;padding:20px;border-radius:22px;background:var(--card);box-shadow:var(--sombra);text-align:center}
+.qr svg{display:block;width:100%;height:auto}
+.qr strong{display:block;margin-top:10px;font:600 1.3rem var(--titulo)}
+.qr span{color:var(--mute);font-size:.9rem}
+
+.pasos{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding-bottom:46px;margin:0;list-style:none;padding-left:0;counter-reset:p}
+.pasos li{counter-increment:p;padding:20px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.pasos li::before{content:counter(p);display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin-bottom:10px;border-radius:50%;background:var(--verde-suave);color:var(--verde-osc);font-weight:700}
+.pasos b{display:block;font-size:1.05rem}
+.pasos span{color:var(--mute)}
+
+.simu{padding:40px 0 60px;background:var(--soft)}
+.simu h2{font-size:clamp(1.7rem,4vw,2.3rem)}
+.simu .sub{margin:8px 0 26px;color:var(--mute);max-width:60ch}
+.lado{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:start}
+.rot{font:700 .8rem var(--texto);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:10px}
+.tel{width:340px;height:690px;padding:12px;border-radius:44px;background:#2b2520;box-shadow:0 30px 60px -30px rgba(40,25,10,.6)}
+.tel iframe,.tab iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
+.tel iframe{border-radius:32px}
+.tab{height:690px;padding:12px;border-radius:26px;background:#2b2520;box-shadow:0 30px 60px -30px rgba(40,25,10,.6)}
+.tab iframe{border-radius:14px}
+.solo-chico{display:none}
+.fin{padding:28px 0 40px;color:var(--mute);font-size:.92rem}
+
+@media(max-width:1000px){
+  .lado{display:none}
+  .solo-chico{display:block}
+}
+@media(max-width:760px){
+  .hero{grid-template-columns:1fr;gap:28px}
+  .qr{display:none}
+  .pasos{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div class="w">
+  <div class="marca">Alamesa</div>
+
+  <section class="hero">
+    <div>
+      <h1>El cliente escanea, pide, y el pedido <em>llega a la barra</em>.</h1>
+      <p class="sub">Cada mesa tiene su código. Sin bajar ninguna aplicación y sin esperar a que alguien pase a tomar el pedido.</p>
+      <div class="bot">
+        <a class="btn" id="lCarta" href="carta.html?mesa=4">Pedir como cliente</a>
+        <a class="btn sec" id="lBarra" href="barra.html" target="_blank" rel="noopener">Abrir el panel de la barra</a>
+      </div>
+    </div>
+    <div class="qr" id="qr" aria-label="Código QR de la mesa 4">
+      <div id="qrSvg"></div>
+      <strong>Mesa 4</strong>
+      <span>Escaneá con la cámara del celular</span>
+    </div>
+  </section>
+
+  <ol class="pasos">
+    <li><b>Escanea el código de su mesa</b><span>Se abre la carta en el celular, ya con el número de mesa.</span></li>
+    <li><b>Elige y envía el pedido</b><span>Puede agregar una nota para la cocina, llamar al mozo o pedir la cuenta.</span></li>
+    <li><b>Suena en la barra</b><span>El pedido aparece en el panel con su mesa. Se acepta, se marca listo y se entrega.</span></li>
+  </ol>
+</div>
+
+<section class="simu">
+  <div class="w">
+    <h2>Probalo acá mismo</h2>
+    <p class="sub">A la izquierda, el celular de un cliente en la mesa 7. A la derecha, la pantalla de la barra. Hacé un pedido y miralo llegar. La Farola es un local de ejemplo.</p>
+    <div class="lado">
+      <div><p class="rot">El cliente</p><div class="tel"><iframe id="fCarta" title="Carta del cliente, mesa 7" loading="lazy"></iframe></div></div>
+      <div><p class="rot">La barra</p><div class="tab"><iframe id="fBarra" title="Panel de pedidos de la barra" loading="lazy"></iframe></div></div>
+    </div>
+    <p class="solo-chico">Para verlo completo, abrí el panel de la barra en una computadora o tablet y la carta en tu celular: los pedidos pasan de uno a otro al instante.</p>
+  </div>
+</section>
+
+<div class="w">
+  <p class="fin"><a id="lQr" href="qr.html">Ver los códigos QR listos para imprimir</a> · Demostración con datos de ejemplo.</p>
+</div>
+
+<script src="qrcode.js"></script>
+<script src="sync.js"></script>
+<script>
+document.getElementById('lCarta').href = AM.enlace('carta.html', 4);
+document.getElementById('lBarra').href = AM.enlace('barra.html');
+document.getElementById('lQr').href = AM.enlace('qr.html');
+document.getElementById('qrSvg').innerHTML = AM.qr(AM.enlace('carta.html', 4));
+if (window.matchMedia('(min-width:1001px)').matches) {
+  document.getElementById('fCarta').src = AM.enlace('carta.html', 7);
+  document.getElementById('fBarra').src = AM.enlace('barra.html');
+}
+</script>
+</body>
+</html>
