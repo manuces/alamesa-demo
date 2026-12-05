@@ -1,14 +1,13 @@
-/* Estado compartido entre la carta del cliente y el panel de la barra.
-   Cada acción es un evento; todos los dispositivos del local reciben los mismos eventos en el mismo orden. */
+/* Demostración: todo corre en este navegador, sin servidor.
+   La carta y el panel comparten un registro de eventos guardado en el propio dispositivo. */
 (function () {
   var P = new URLSearchParams(location.search);
   var local = (P.get('l') || 'demo').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'demo';
-  var SERVIDOR = 'https://ntfy.sh/';
   var RANGO = { nuevo: 0, prep: 1, listo: 2, entregado: 3 };
+  var VIGENCIA = 12 * 60 * 60 * 1000;
 
-  var AM = window.AM = { local: local, params: P, estado: { pedidos: {}, llamados: {} }, conectado: false };
-  var S = AM.estado, vistos = {}, pendientes = {}, oyentes = [], oyentesCon = [];
-  var canal, fuente, bc, abiertoEn = 0, items = {};
+  var AM = window.AM = { local: local, params: P, estado: { pedidos: {}, llamados: {}, agotados: {}, dia: { n: 0, total: 0, items: {} } } };
+  var S = AM.estado, vistos = {}, oyentes = [], items = {}, clave, bc, memoria = [], largo = 0;
 
   AM.cargarCarta = function () {
     return new Promise(function (ok, mal) {
@@ -48,11 +47,12 @@
   };
   AM.enlace = function (pagina, mesa) {
     var u = new URL(pagina, location.href);
-    u.search = '';
+    u.search = ''; u.hash = '';
     if (local !== 'demo') u.searchParams.set('l', local);
     if (mesa) u.searchParams.set('mesa', mesa);
     return u.href;
   };
+  AM.embebida = (function () { try { return window.self !== window.top; } catch (_) { return true; } })();
 
   /* Necesita qrcode.js cargado antes. */
   AM.qr = function (texto) {
@@ -64,18 +64,20 @@
   };
 
   AM.alCambiar = function (fn) { oyentes.push(fn); };
-  AM.alConectar = function (fn) { oyentesCon.push(fn); fn(AM.conectado); };
-  function avisarCon(v) {
-    if (AM.conectado === v) return;
-    AM.conectado = v;
-    oyentesCon.forEach(function (fn) { fn(v); });
+
+  /* --- registro --- */
+  function leer() {
+    try {
+      var l = JSON.parse(localStorage.getItem(clave) || '[]');
+      return Array.isArray(l) ? l : [];
+    } catch (_) { return memoria; }
+  }
+  function guardar(l) {
+    memoria = l;
+    try { localStorage.setItem(clave, JSON.stringify(l)); } catch (_) {}
   }
 
-  /* El orden que vale es el del servidor. Lo hecho en este dispositivo y todavía no confirmado
-     se aplica al final; cuando el servidor lo confirma, pasa a su lugar definitivo. */
-  var delServidor = [], enServidor = {}, sinConfirmar = [];
-
-  function reducir(e, cuando) {
+  function reducir(e, cuando, pendientes) {
     var mesa = parseInt(e.mesa, 10);
     switch (e.k) {
       case 'pedido':
@@ -85,6 +87,8 @@
           items: e.items.filter(function (p) { return items[p[0]] && p[1] > 0; }).map(function (p) { return [p[0], Math.min(99, parseInt(p[1], 10))]; }),
           estado: pendientes[e.id] || 'nuevo'
         };
+        S.dia.n++;
+        S.pedidos[e.id].items.forEach(function (p) { S.dia.total += items[p[0]].precio * p[1]; S.dia.items[p[0]] = (S.dia.items[p[0]] || 0) + p[1]; });
         break;
       case 'estado':
         if (!(e.v in RANGO)) return;
@@ -95,6 +99,10 @@
         if (!mesa) return;
         S.llamados[e.id] = { id: e.id, mesa: mesa, tipo: e.tipo === 'cuenta' ? 'cuenta' : 'mozo', ts: cuando };
         break;
+      case 'stock':
+        if (!items[e.id]) return;
+        if (e.v) S.agotados[e.id] = 1; else delete S.agotados[e.id];
+        break;
       case 'atendido':
         delete S.llamados[e.id];
         break;
@@ -102,103 +110,50 @@
         Object.keys(S.pedidos).forEach(function (id) { if (S.pedidos[id].mesa === mesa) delete S.pedidos[id]; });
         Object.keys(S.llamados).forEach(function (id) { if (S.llamados[id].mesa === mesa) delete S.llamados[id]; });
         break;
-      case 'reset':
-        S.pedidos = {}; S.llamados = {}; pendientes = {};
-        break;
     }
   }
 
+  /* Reconstruye el estado desde el registro y devuelve los eventos que este contexto todavía no había visto. */
   function reconstruir() {
-    S.pedidos = {}; S.llamados = {}; pendientes = {};
-    delServidor.forEach(function (x) { reducir(x.e, x.cuando); });
-    sinConfirmar.forEach(function (x) { reducir(x.e, x.cuando); });
+    var l = leer(), nuevos = [], pendientes = {};
+    S.pedidos = {}; S.llamados = {}; S.agotados = {}; S.dia = { n: 0, total: 0, items: {} };
+    l.forEach(function (x) {
+      if (!x || !x.e || !x.e.u) return;
+      reducir(x.e, x.t, pendientes);
+      if (!vistos[x.e.u]) { vistos[x.e.u] = 1; nuevos.push(x.e); }
+    });
+    var achico = l.length < largo;
+    largo = l.length;
+    return { nuevos: nuevos, achico: achico };
   }
 
-  function aplicar(e, cuando, historico, servidor) {
-    if (!e || !e.u || typeof e.k !== 'string') return;
-    var conocido = !!vistos[e.u];
-    if (servidor) {
-      if (enServidor[e.u]) return;
-      enServidor[e.u] = 1;
-      delServidor.push({ e: e, cuando: cuando });
-      sinConfirmar = sinConfirmar.filter(function (x) { return x.e.u !== e.u; });
-    } else {
-      if (conocido) return;
-      sinConfirmar.push({ e: e, cuando: cuando });
-    }
-    vistos[e.u] = 1;
-    reconstruir();
-    /* Si ya se había visto en este dispositivo, se repinta pero no se vuelve a avisar. */
-    oyentes.forEach(function (fn) { fn(e, !!historico || conocido); });
-  }
-
-  var historialOk = false;
-
-  function abrir() {
-    if (fuente) fuente.close();
-    abiertoEn = Date.now();
-    fuente = new EventSource(SERVIDOR + canal + '/sse?since=12h');
-    fuente.onopen = function () { abiertoEn = Date.now(); avisarCon(true); };
-    fuente.onerror = function () { avisarCon(false); };
-    fuente.onmessage = function (m) {
-      try {
-        var d = JSON.parse(m.data);
-        if (d.event !== 'message') return;
-        /* Con el historial ya cargado, lo que llega por acá es nuevo. Si no se pudo cargar,
-           lo que llega en los primeros segundos se toma como historial para que no suene todo junto. */
-        aplicar(JSON.parse(d.message), d.time * 1000, !historialOk && Date.now() - abiertoEn < 2500, true);
-      } catch (_) {}
-    };
-  }
-
-  /* Primero se trae lo ocurrido en las últimas horas (sin sonar ni avisar) y después se escucha en vivo. */
-  function historial() {
-    return fetch(SERVIDOR + canal + '/json?poll=1&since=12h')
-      .then(function (r) { if (!r.ok) throw new Error('historial'); return r.text(); })
-      .then(function (t) {
-        t.split(/\r?\n/).forEach(function (linea) {
-          if (!linea) return;
-          try {
-            var d = JSON.parse(linea);
-            if (d.event === 'message') aplicar(JSON.parse(d.message), d.time * 1000, true, true);
-          } catch (_) {}
-        });
-        historialOk = true;
-      })
-      .catch(function () {});
+  function alRecibir() {
+    var r = reconstruir();
+    if (r.achico && !r.nuevos.length) oyentes.forEach(function (fn) { fn({ k: 'reset' }, true); });
+    r.nuevos.forEach(function (e) { oyentes.forEach(function (fn) { fn(e, false); }); });
   }
 
   AM.conectar = function () {
-    canal = 'alm-' + window.CARTA.canal;
+    clave = 'alm-registro-' + window.CARTA.canal;
+    var ahora = Date.now(), l = leer(), vigente = l.filter(function (x) { return x && ahora - x.t < VIGENCIA; });
+    if (vigente.length !== l.length) guardar(vigente);
+    reconstruir();
     try {
-      bc = new BroadcastChannel(canal);
-      bc.onmessage = function (m) { aplicar(m.data, Date.now(), false); };
+      bc = new BroadcastChannel(clave);
+      bc.onmessage = alRecibir;
     } catch (_) {}
-    historial().then(function () {
-      abrir();
-      setInterval(function () { if (fuente.readyState === 2) abrir(); }, 4000);
-      document.addEventListener('visibilitychange', function () {
-        if (!document.hidden && fuente.readyState === 2) abrir();
-      });
-    });
+    window.addEventListener('storage', function (ev) { if (ev.key === clave) alRecibir(); });
   };
 
-  function publicar(e, intento, maximo) {
-    return fetch(SERVIDOR + canal, { method: 'POST', body: JSON.stringify(e) })
-      .then(function (r) { if (!r.ok) throw new Error('envio'); })
-      .catch(function (err) {
-        if (intento >= maximo) throw err;
-        return new Promise(function (ok) { setTimeout(ok, 1200 * (intento + 1)); })
-          .then(function () { return publicar(e, intento + 1, maximo); });
-      });
-  }
-
-  /* opciones.esperar: no se da por hecho hasta que el servidor lo recibe (para el pedido del cliente). */
-  AM.enviar = function (e, opciones) {
+  AM.enviar = function (e) {
     e.u = AM.id(10);
-    function eco() { aplicar(e, Date.now(), false); if (bc) bc.postMessage(e); }
-    if (opciones && opciones.esperar) return publicar(e, 0, 2).then(eco);
-    eco();
-    return publicar(e, 0, 6);
+    var l = e.k === 'reset' ? [] : leer();
+    if (e.k !== 'reset') l.push({ e: e, t: Date.now() });
+    guardar(l);
+    vistos[e.u] = 1;
+    reconstruir();
+    oyentes.forEach(function (fn) { fn(e, false); });
+    if (bc) bc.postMessage(1);
+    return Promise.resolve();
   };
 })();

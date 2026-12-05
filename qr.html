@@ -29,8 +29,9 @@
 <body>
 <div class="barra">
   <h1 id="tit">Códigos QR</h1>
+  <a class="btn sec" id="lVolver" href="index.html">← Volver</a>
   <button class="btn" type="button" onclick="print()">Imprimir</button>
-  <p>Un código por mesa. Se imprimen, se recortan por la línea y se pegan o se ponen en un porta cartel.</p>
+  <p>Un código por mesa. Se imprimen, se recortan por la línea y se pegan o se ponen en un porta cartel. Estos son de la demostración: abren la carta de ejemplo.</p>
 </div>
 <div class="hojas" id="hojas"></div>
 
@@ -39,6 +40,7 @@
 <script>
 AM.cargarCarta().then(function (C) {
   document.title = 'QR de las mesas · ' + C.nombre;
+  document.getElementById('lVolver').href = AM.enlace('index.html');
   document.getElementById('tit').textContent = 'Códigos QR · ' + C.nombre;
   var h = '';
   for (var n = 1; n <= C.mesas; n++) {

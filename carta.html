@@ -26,9 +26,19 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .ped-cab span:first-child{color:var(--mute);font-size:.9rem}
 .ped ul{margin:0;padding:0;list-style:none}
 .ped li{display:flex;justify-content:space-between;gap:12px}
+.ped li span:last-child{flex:none;white-space:nowrap}
 .ped .nota{margin-top:4px;color:var(--mute);font-size:.92rem;font-style:italic}
+.demo-link{margin-top:12px;font-weight:600}
 .suma{display:flex;justify-content:space-between;padding-top:12px;border-top:1px solid var(--line);font-weight:700;font-size:1.05rem}
 
+.reco{padding:4px 0 18px}
+.reco h2{font-size:1.2rem;margin-bottom:10px;color:var(--terra)}
+.reco-l{display:flex;gap:12px;overflow-x:auto;margin:0 -18px;padding:2px 18px 10px;scrollbar-width:none}
+.reco-l::-webkit-scrollbar{display:none}
+.reco-c{flex:none;width:200px;padding:14px;border-radius:16px;background:var(--card);box-shadow:var(--sombra);display:flex;flex-direction:column;gap:8px}
+.reco-c h3{font:600 1rem/1.25 var(--texto)}
+.reco-c .fila{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}
+.agot{display:inline-block;padding:10px 0;font-size:.88rem;font-weight:600;color:var(--mute)}
 .cats{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
 .cats div{display:flex;gap:8px;overflow-x:auto;padding:10px 18px;max-width:640px;margin:0 auto;scrollbar-width:none}
 .cats div::-webkit-scrollbar{display:none}
@@ -82,6 +92,11 @@ label.nota textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;bo
     <h2>Lo que pidió tu mesa</h2>
     <div id="pedidos"></div>
     <div class="suma"><span>Total de la mesa</span><span id="sumaMesa"></span></div>
+    <p class="demo-link" id="demoLink" hidden><a id="lPanel2" href="barra.html">Ver cómo llegó a la barra →</a></p>
+  </section>
+  <section class="reco" id="reco" hidden aria-label="Recomendados">
+    <h2>La casa recomienda</h2>
+    <div class="reco-l" id="recoL"></div>
   </section>
 </div>
 
@@ -94,6 +109,7 @@ label.nota textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;bo
     <button class="btn sec" id="bCuenta" type="button">Pedir la cuenta</button>
   </div>
   <p class="pie">Los precios incluyen IVA. Si tenés alguna alergia, avisanos en la nota del pedido.</p>
+  <p class="pie" id="demoPie" hidden>Esto es una demostración de Alamesa. <a id="lPanel" href="barra.html">Ver cómo llega a la barra</a> · <a id="lInicio" href="index.html">Volver al inicio</a></p>
 </main>
 
 <div class="fija" id="fija" hidden>
@@ -134,6 +150,11 @@ AM.cargarCarta().then(function (C) {
   document.title = C.nombre + ' · Carta';
   $('#nombre').textContent = C.nombre;
   $('#tagline').textContent = C.tagline;
+  if (!AM.embebida) {
+    $('#demoPie').hidden = false; $('#demoLink').hidden = false;
+    $('#lPanel').href = $('#lPanel2').href = AM.enlace('barra.html');
+    $('#lInicio').href = AM.enlace('index.html');
+  }
 
   /* --- carta --- */
   var cats = '', html = '';
@@ -148,6 +169,12 @@ AM.cargarCarta().then(function (C) {
     });
     html += '</section>';
   });
+  var reco = '';
+  C.secciones.forEach(function (s) { s.items.forEach(function (it) {
+    if (it.destacado) reco += '<article class="reco-c"><h3>' + esc(it.nombre) + '</h3><div class="fila"><span class="precio">' + AM.precio(it.precio) + '</span><div data-ctrl="' + esc(it.id) + '"></div></div></article>';
+  }); });
+  $('#recoL').innerHTML = reco;
+  $('#reco').hidden = !reco;
   $('#cats').innerHTML = cats;
   $('#carta').innerHTML = html;
 
@@ -174,10 +201,15 @@ AM.cargarCarta().then(function (C) {
       '</b><button type="button" data-mas="' + esc(id) + '" aria-label="Agregar uno de ' + esc(it.nombre) + '">+</button></div>';
   }
   function pintarCtrl(id) {
-    var el = document.querySelector('[data-ctrl="' + id + '"]');
-    if (!el) return;
-    el.innerHTML = carrito[id] ? stepper(id)
+    var h = AM.estado.agotados[id] ? '<span class="agot">Agotado</span>'
+      : carrito[id] ? stepper(id)
       : '<button class="mas" type="button" data-mas="' + esc(id) + '" aria-label="Agregar ' + esc(AM.item(id).nombre) + '">Agregar</button>';
+    document.querySelectorAll('[data-ctrl="' + id + '"]').forEach(function (el) { el.innerHTML = h; });
+  }
+  function pintarTodo() {
+    Object.keys(carrito).forEach(function (id) { if (AM.estado.agotados[id]) delete carrito[id]; });
+    C.secciones.forEach(function (s) { s.items.forEach(function (i) { pintarCtrl(i.id); }); });
+    pintarResumen();
   }
   function pintarResumen() {
     var ps = pares(), cant = ps.reduce(function (t, p) { return t + p[1]; }, 0), tot = AM.total(ps);
@@ -193,6 +225,7 @@ AM.cargarCarta().then(function (C) {
     try { sessionStorage.setItem(clave, JSON.stringify(carrito)); } catch (_) {}
   }
   function cambiar(id, d) {
+    if (d > 0 && AM.estado.agotados[id]) return;
     var q = Math.max(0, Math.min(20, (carrito[id] || 0) + d));
     if (q) carrito[id] = q; else delete carrito[id];
     pintarCtrl(id); pintarResumen();
@@ -225,7 +258,7 @@ AM.cargarCarta().then(function (C) {
     var ps = pares(), b = this;
     if (!ps.length || !pedirMesa()) return;
     b.disabled = true; b.textContent = 'Enviando…'; $('#err').hidden = true;
-    AM.enviar({ k: 'pedido', id: AM.id(6), mesa: mesa, items: ps, nota: $('#nota').value.trim() }, { esperar: true })
+    AM.enviar({ k: 'pedido', id: AM.id(6), mesa: mesa, items: ps, nota: $('#nota').value.trim() })
       .then(function () {
         carrito = {}; $('#nota').value = '';
         C.secciones.forEach(function (s) { s.items.forEach(function (i) { pintarCtrl(i.id); }); });
@@ -260,7 +293,7 @@ AM.cargarCarta().then(function (C) {
   }
   function llamar(tipo, texto) {
     if (!pedirMesa()) return;
-    AM.enviar({ k: 'llamado', id: AM.id(6), mesa: mesa, tipo: tipo }).catch(function () { toast('No pudimos avisar. Revisá la conexión.'); });
+    AM.enviar({ k: 'llamado', id: AM.id(6), mesa: mesa, tipo: tipo });
     toast(texto);
   }
   $('#bMozo').onclick = function () { llamar('mozo', 'Listo, ya le avisamos al mozo.'); };
@@ -268,6 +301,7 @@ AM.cargarCarta().then(function (C) {
 
   AM.alCambiar(function (e, historico) {
     pintarMesa();
+    if (e.k === 'stock' || e.k === 'reset') pintarTodo();
     if (historico) return;
     var p = e.k === 'estado' && AM.estado.pedidos[e.id];
     if (p && p.mesa === mesa && p.estado === e.v) {
@@ -277,6 +311,7 @@ AM.cargarCarta().then(function (C) {
   });
   AM.conectar();
   pintarMesa();
+  pintarTodo();
   if (!mesa) $('#dMesa').showModal();
 }).catch(function () {
   document.getElementById('nombre').textContent = 'No encontramos la carta';
